@@ -10,6 +10,7 @@ from app.database import Base
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
+
 class EntryStatus(str, enum.Enum):
     WAITING = "waiting"
     PRESENTING = "presenting"
