@@ -48,6 +48,7 @@ class QueueEntry(Base):
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"))
     student_name: Mapped[str] = mapped_column(String(100))
     student_id: Mapped[str] = mapped_column(String(50))
+    student_token_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     status: Mapped[EntryStatus] = mapped_column(
         Enum(EntryStatus, values_callable=lambda e: [m.value for m in e]),
         default=EntryStatus.WAITING,
