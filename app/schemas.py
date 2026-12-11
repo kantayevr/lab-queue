@@ -46,6 +46,9 @@ class EntryOut(BaseModel):
         default=None, description="Place among waiting students, null if not waiting"
     )
     people_ahead: int | None = None
+    estimated_wait_minutes: int | None = Field(
+        default=None, description="People ahead x average defense duration, null if not waiting"
+    )
 
 
 class EntryCreated(EntryOut):

@@ -97,3 +97,27 @@ def call_next(db: Session, session_id: int) -> tuple[QueueEntry | None, QueueEnt
     if finished is None and nxt is None:
         raise TransitionError("Queue is empty")
     return finished, nxt
+
+
+DEFAULT_DURATION_MINUTES = 5.0
+
+
+def average_duration_minutes(db: Session, session_id: int) -> float:
+    """Average defense duration of finished (done) students in this session, default 5 minutes."""
+    finished = db.scalars(
+        select(QueueEntry).where(
+            QueueEntry.session_id == session_id,
+            QueueEntry.status == EntryStatus.DONE,
+            QueueEntry.started_at.is_not(None),
+            QueueEntry.finished_at.is_not(None),
+        )
+    ).all()
+    durations = [(e.finished_at - e.started_at).total_seconds() / 60 for e in finished]
+    if not durations:
+        return DEFAULT_DURATION_MINUTES
+    return sum(durations) / len(durations)
+
+
+def estimated_wait_minutes(people_ahead_count: int, average_minutes: float) -> int:
+    """People ahead x average duration, rounded to whole minutes."""
+    return round(people_ahead_count * average_minutes)
