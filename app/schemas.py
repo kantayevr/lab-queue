@@ -48,6 +48,10 @@ class EntryOut(BaseModel):
     people_ahead: int | None = None
 
 
+class EntryCreated(EntryOut):
+    student_token: str = Field(description="Shown only once. Send it in the X-Student-Token header to leave.")
+
+
 class EntryStatusUpdate(BaseModel):
     status: EntryStatus = Field(description="presenting, done or skipped")
 

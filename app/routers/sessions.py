@@ -12,6 +12,7 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 TeacherToken = Annotated[str | None, Header()]
+StudentToken = Annotated[str | None, Header()]
 
 
 def get_session_or_404(session_id: int, db: Session) -> QueueSession:

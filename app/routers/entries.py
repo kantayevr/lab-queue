@@ -1,20 +1,28 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import EntryStatus, QueueEntry
 from app.queue import TransitionError, call_next, change_status, find_entry, list_entries, position_of
-from app.routers.sessions import TeacherToken, get_session_or_404, require_teacher
-from app.schemas import EntryCreate, EntryOut, EntryStatusUpdate, NextResult
+from app.routers.sessions import StudentToken, TeacherToken, get_session_or_404, require_teacher
+from app.schemas import EntryCreate, EntryCreated, EntryOut, EntryStatusUpdate, NextResult
+from app.security import generate_token, hash_token, verify_token
 
 router = APIRouter(tags=["queue"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 
 ALREADY_IN_QUEUE = "Student is already in this session's queue"
+
+
+def get_entry_or_404(entry_id: int, db: Session) -> QueueEntry:
+    entry = db.get(QueueEntry, entry_id)
+    if entry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+    return entry
 
 
 def to_entry_out(db: Session, entry: QueueEntry) -> EntryOut:
@@ -27,7 +35,7 @@ def to_entry_out(db: Session, entry: QueueEntry) -> EntryOut:
 
 @router.post(
     "/sessions/{session_id}/entries",
-    response_model=EntryOut,
+    response_model=EntryCreated,
     status_code=status.HTTP_201_CREATED,
 )
 def join_queue(session_id: int, payload: EntryCreate, db: DbSession):
@@ -37,8 +45,12 @@ def join_queue(session_id: int, payload: EntryCreate, db: DbSession):
     if find_entry(db, session_id, payload.student_id) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, ALREADY_IN_QUEUE)
 
+    token = generate_token()
     entry = QueueEntry(
-        session_id=session_id, student_name=payload.student_name, student_id=payload.student_id
+        session_id=session_id,
+        student_name=payload.student_name,
+        student_id=payload.student_id,
+        student_token_hash=hash_token(token),
     )
     db.add(entry)
     try:
@@ -47,7 +59,7 @@ def join_queue(session_id: int, payload: EntryCreate, db: DbSession):
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, ALREADY_IN_QUEUE) from None
     db.refresh(entry)
-    return to_entry_out(db, entry)
+    return EntryCreated(**to_entry_out(db, entry).model_dump(), student_token=token)
 
 
 @router.get("/sessions/{session_id}/entries", response_model=list[EntryOut])
@@ -88,9 +100,7 @@ def update_entry_status(
     entry_id: int, payload: EntryStatusUpdate, db: DbSession, x_teacher_token: TeacherToken = None
 ):
     """Teacher: set status of one entry (waiting -> presenting/skipped, presenting -> done/skipped)."""
-    entry = db.get(QueueEntry, entry_id)
-    if entry is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+    entry = get_entry_or_404(entry_id, db)
     require_teacher(entry.session, x_teacher_token)
     try:
         change_status(db, entry, payload.status)
@@ -100,3 +110,22 @@ def update_entry_status(
     db.commit()
     db.refresh(entry)
     return to_entry_out(db, entry)
+
+
+@router.get("/entries/{entry_id}", response_model=EntryOut)
+def my_position(entry_id: int, db: DbSession):
+    """Student: current status, position and number of people ahead."""
+    return to_entry_out(db, get_entry_or_404(entry_id, db))
+
+
+@router.delete("/entries/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+def leave_queue(entry_id: int, db: DbSession, x_student_token: StudentToken = None):
+    """Student: leave the queue. Only possible while waiting; requires X-Student-Token from join."""
+    entry = get_entry_or_404(entry_id, db)
+    if not entry.student_token_hash or not verify_token(x_student_token, entry.student_token_hash):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid or missing student token")
+    if entry.status != EntryStatus.WAITING:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a waiting student can leave the queue")
+    db.delete(entry)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
