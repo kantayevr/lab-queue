@@ -33,5 +33,5 @@ Create each row as a GitHub issue (use the same number order so commits like `(#
 | POST | `/sessions/{id}/next` | Teacher (token) | MVP-4 |
 | PATCH | `/entries/{id}` | Teacher (token) | MVP-4 |
 | GET | `/entries/{id}` | Student | MVP-5, MVP-8 |
-| DELETE | `/entries/{id}` | Student | MVP-5 |
+| DELETE | `/entries/{id}` | Student (X-Student-Token) | MVP-5 |
 | GET | `/s/{id}` | Anyone (HTML) | MVP-9 |

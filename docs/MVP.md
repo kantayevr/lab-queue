@@ -16,10 +16,10 @@ Prioritization method: **MoSCoW**. The MVP = all *Must Have* items. *Should Have
 | ID | Feature / MVP Element | Priority | Definition of Done |
 |---|---|---|---|
 | MVP-1 | Session management: create session (course, lab, date), get session, close session; teacher actions protected by `X-Teacher-Token` header | Must Have | `POST /sessions`, `GET /sessions/{id}`, `POST /sessions/{id}/close` work; wrong/missing token → 403; tests pass |
-| MVP-2 | Join queue: student name + student ID; duplicate student in the same session rejected; joining a closed session rejected | Must Have | `POST /sessions/{id}/entries` returns entry with position; duplicate → 409; closed → 409; tests pass |
+| MVP-2 | Join queue: student name + student ID; duplicate student in the same session rejected; joining a closed session rejected | Must Have | `POST /sessions/{id}/entries` returns entry with position and a one-time `student_token`; duplicate → 409; closed → 409; tests pass |
 | MVP-3 | View queue: ordered list of entries with position and status | Must Have | `GET /sessions/{id}/entries` returns entries ordered by join time; positions are 1..N for `waiting` entries |
 | MVP-4 | Instructor flow: call next, mark `done` / `skipped` | Must Have | `POST /sessions/{id}/next` moves current `presenting` → `done` and first `waiting` → `presenting`; `PATCH /entries/{id}` changes status; invalid transitions → 409 |
-| MVP-5 | Student self-service: check own position, leave queue | Must Have | `GET /entries/{id}` returns position and people ahead; `DELETE /entries/{id}` removes a `waiting` entry |
+| MVP-5 | Student self-service: check own position, leave queue | Must Have | `GET /entries/{id}` returns position and people ahead; `DELETE /entries/{id}` removes a `waiting` entry and requires the `X-Student-Token` returned on join (a student cannot remove another student) |
 | MVP-6 | Persistence & quality gate: SQLite via SQLAlchemy, pytest suite, CI (ruff + pytest) on every PR | Must Have | Data survives restart; CI green; coverage of `app/` ≥ 80% |
 | MVP-7 | Repository documentation (README, CHARTER, MVP, PRIOR_WORK, WORKSPACE, RESPONSIBILITIES, BACKLOG) | Must Have | Files present, up to date and linked to board issues |
 | MVP-8 | Estimated waiting time = people ahead × average duration of finished defenses (default 5 min) | Should Have | `GET /entries/{id}` includes `estimated_wait_minutes`; unit-tested |
