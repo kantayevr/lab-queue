@@ -6,7 +6,16 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import EntryStatus, QueueEntry
-from app.queue import TransitionError, call_next, change_status, find_entry, list_entries, position_of
+from app.queue import (
+    TransitionError,
+    average_duration_minutes,
+    call_next,
+    change_status,
+    estimated_wait_minutes,
+    find_entry,
+    list_entries,
+    position_of,
+)
 from app.routers.sessions import StudentToken, TeacherToken, get_session_or_404, require_teacher
 from app.schemas import EntryCreate, EntryCreated, EntryOut, EntryStatusUpdate, NextResult
 from app.security import generate_token, hash_token, verify_token
@@ -30,6 +39,9 @@ def to_entry_out(db: Session, entry: QueueEntry) -> EntryOut:
     out.position = position_of(db, entry)
     if out.position is not None:
         out.people_ahead = out.position - 1
+        out.estimated_wait_minutes = estimated_wait_minutes(
+            out.people_ahead, average_duration_minutes(db, entry.session_id)
+        )
     return out
 
 
@@ -66,12 +78,14 @@ def join_queue(session_id: int, payload: EntryCreate, db: DbSession):
 def view_queue(session_id: int, db: DbSession):
     """Whole queue in join order. Waiting students get positions 1..N, others get null."""
     get_session_or_404(session_id, db)
+    average = average_duration_minutes(db, session_id)
     result = []
     waiting_seen = 0
     for entry in list_entries(db, session_id):
         out = EntryOut.model_validate(entry)
         if entry.status == EntryStatus.WAITING:
             out.people_ahead = waiting_seen
+            out.estimated_wait_minutes = estimated_wait_minutes(waiting_seen, average)
             waiting_seen += 1
             out.position = waiting_seen
         result.append(out)

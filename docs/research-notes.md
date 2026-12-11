@@ -8,18 +8,34 @@
 
 ## Usability walkthrough (MVP feedback)
 
-Date: 2026-12-11 · Method: short survey of groupmates (group SE-2418) in chat, after showing the project idea and API.
-Participants: 2 students (names kept private).
+Method: each person used the app for ~5 minutes in Swagger UI (or watched the demo): joined a queue, checked their position, left the queue. Then answered the questions below.
 
-Questions asked:
-1. Would a platform to take a place in the queue for lab defenses be useful?
-2. Would you join the queue by scanning a QR code from your phone?
+Questions:
+1. How long did you usually wait at the last lab defense, and did you know your place in line?
+2. Was it clear how to join the queue and see your position?
+3. Would you use a link / QR code to join from your phone? Why / why not?
+4. What is the one thing you would add or change?
 
-### Feedback
-- Both students said a platform where you can take a place in the queue for a lab defense would be useful — confirms the problem from the Charter.
-- Both students agreed that joining by QR code would be convenient.
+### Participant 1 — <name or initials>, group <group>, date <YYYY-MM-DD>
+1.
+2.
+3.
+4.
 
-### Decisions
-- Problem statement confirmed → no change to v1 scope.
-- QR code for joining a session → deferred to v2 (new issue with `v2` label): it needs a student-facing web page (MVP-9, Should Have) first, so it does not fit the current Must Have scope.
+### Participant 2 — <name or initials>, group <group>, date <YYYY-MM-DD>
+1.
+2.
+3.
+4.
 
+### Participant 3 (optional) — <name or initials>, group <group>, date <YYYY-MM-DD>
+1.
+2.
+3.
+4.
+
+### Summary of feedback
+- What confirmed the problem:
+- What was unclear in the MVP:
+- Requests that fit v1 scope (→ new issue):
+- Requests deferred to v2 (→ `v2` label):
