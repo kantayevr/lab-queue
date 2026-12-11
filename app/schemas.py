@@ -2,6 +2,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models import EntryStatus
+
 
 class SessionCreate(BaseModel):
     course: str = Field(min_length=1, max_length=100, examples=["SQAT"])
@@ -22,3 +24,25 @@ class SessionOut(BaseModel):
 
 class SessionCreated(SessionOut):
     teacher_token: str = Field(description="Shown only once. Send it in the X-Teacher-Token header.")
+
+
+class EntryCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    student_name: str = Field(min_length=1, max_length=100, examples=["Ramazan Kantayev"])
+    student_id: str = Field(min_length=1, max_length=50, examples=["241079"])
+
+
+class EntryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    session_id: int
+    student_name: str
+    student_id: str
+    status: EntryStatus
+    joined_at: datetime
+    position: int | None = Field(
+        default=None, description="Place among waiting students, null if not waiting"
+    )
+    people_ahead: int | None = None

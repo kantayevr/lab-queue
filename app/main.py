@@ -4,7 +4,7 @@ from fastapi import FastAPI
 
 from app import models  # noqa: F401  (registers tables on Base.metadata)
 from app.database import Base, engine
-from app.routers import sessions
+from app.routers import entries, sessions
 
 
 @asynccontextmanager
@@ -20,6 +20,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(sessions.router)
+app.include_router(entries.router)
 
 
 @app.get("/health", tags=["system"])
