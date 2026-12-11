@@ -3,7 +3,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import EntryStatus, QueueEntry
+from app.models import EntryStatus, QueueEntry, utcnow
 
 
 def people_ahead(db: Session, entry: QueueEntry) -> int:
@@ -37,3 +37,63 @@ def list_entries(db: Session, session_id: int) -> list[QueueEntry]:
     return list(
         db.scalars(select(QueueEntry).where(QueueEntry.session_id == session_id).order_by(QueueEntry.id))
     )
+
+
+# Allowed status changes. done / skipped are final.
+ALLOWED_TRANSITIONS: dict[EntryStatus, set[EntryStatus]] = {
+    EntryStatus.WAITING: {EntryStatus.PRESENTING, EntryStatus.SKIPPED},
+    EntryStatus.PRESENTING: {EntryStatus.DONE, EntryStatus.SKIPPED},
+    EntryStatus.DONE: set(),
+    EntryStatus.SKIPPED: set(),
+}
+
+
+class TransitionError(Exception):
+    """Raised when a status change is not allowed."""
+
+
+def _first_with_status(db: Session, session_id: int, status: EntryStatus) -> QueueEntry | None:
+    return db.scalar(
+        select(QueueEntry)
+        .where(QueueEntry.session_id == session_id, QueueEntry.status == status)
+        .order_by(QueueEntry.id)
+        .limit(1)
+    )
+
+
+def current_presenting(db: Session, session_id: int) -> QueueEntry | None:
+    return _first_with_status(db, session_id, EntryStatus.PRESENTING)
+
+
+def first_waiting(db: Session, session_id: int) -> QueueEntry | None:
+    return _first_with_status(db, session_id, EntryStatus.WAITING)
+
+
+def change_status(db: Session, entry: QueueEntry, new_status: EntryStatus) -> None:
+    """Apply one transition and set timestamps. Does not commit."""
+    if new_status not in ALLOWED_TRANSITIONS[entry.status]:
+        raise TransitionError(f"Cannot change status from {entry.status.value} to {new_status.value}")
+    if new_status == EntryStatus.PRESENTING and current_presenting(db, entry.session_id) is not None:
+        raise TransitionError("Another student is already presenting")
+    if new_status == EntryStatus.PRESENTING:
+        entry.started_at = utcnow()
+    else:
+        entry.finished_at = utcnow()
+    entry.status = new_status
+    db.flush()
+
+
+def call_next(db: Session, session_id: int) -> tuple[QueueEntry | None, QueueEntry | None]:
+    """Finish the current student (if any) and call the first waiting one (if any).
+
+    Returns (finished, now_presenting). Does not commit.
+    """
+    finished = current_presenting(db, session_id)
+    if finished is not None:
+        change_status(db, finished, EntryStatus.DONE)
+    nxt = first_waiting(db, session_id)
+    if nxt is not None:
+        change_status(db, nxt, EntryStatus.PRESENTING)
+    if finished is None and nxt is None:
+        raise TransitionError("Queue is empty")
+    return finished, nxt
