@@ -12,7 +12,7 @@ Instructor opens a queue session, students join it and see their position and st
 - [Repository & Task Board Setup](docs/WORKSPACE.md)
 - [Individual Responsibilities (RACI)](docs/RESPONSIBILITIES.md)
 - [Backlog & planned API](docs/BACKLOG.md)
-- Task board: `<link to GitHub Project>`
+- Task board: https://github.com/users/kantayevr/projects/1
 
 ## Run locally
 
