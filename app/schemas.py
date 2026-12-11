@@ -46,3 +46,12 @@ class EntryOut(BaseModel):
         default=None, description="Place among waiting students, null if not waiting"
     )
     people_ahead: int | None = None
+
+
+class EntryStatusUpdate(BaseModel):
+    status: EntryStatus = Field(description="presenting, done or skipped")
+
+
+class NextResult(BaseModel):
+    finished: EntryOut | None = Field(description="Student who was presenting and is now done")
+    presenting: EntryOut | None = Field(description="Student who is called now, null if nobody is waiting")

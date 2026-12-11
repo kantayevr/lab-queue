@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import EntryStatus, QueueEntry
-from app.queue import find_entry, list_entries, position_of
-from app.routers.sessions import get_session_or_404
-from app.schemas import EntryCreate, EntryOut
+from app.queue import TransitionError, call_next, change_status, find_entry, list_entries, position_of
+from app.routers.sessions import TeacherToken, get_session_or_404, require_teacher
+from app.schemas import EntryCreate, EntryOut, EntryStatusUpdate, NextResult
 
 router = APIRouter(tags=["queue"])
 
@@ -64,3 +64,39 @@ def view_queue(session_id: int, db: DbSession):
             out.position = waiting_seen
         result.append(out)
     return result
+
+
+@router.post("/sessions/{session_id}/next", response_model=NextResult)
+def next_student(session_id: int, db: DbSession, x_teacher_token: TeacherToken = None):
+    """Teacher: current presenting student -> done, first waiting student -> presenting."""
+    queue_session = get_session_or_404(session_id, db)
+    require_teacher(queue_session, x_teacher_token)
+    try:
+        finished, presenting = call_next(db, session_id)
+    except TransitionError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    db.commit()
+    return NextResult(
+        finished=to_entry_out(db, finished) if finished else None,
+        presenting=to_entry_out(db, presenting) if presenting else None,
+    )
+
+
+@router.patch("/entries/{entry_id}", response_model=EntryOut)
+def update_entry_status(
+    entry_id: int, payload: EntryStatusUpdate, db: DbSession, x_teacher_token: TeacherToken = None
+):
+    """Teacher: set status of one entry (waiting -> presenting/skipped, presenting -> done/skipped)."""
+    entry = db.get(QueueEntry, entry_id)
+    if entry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+    require_teacher(entry.session, x_teacher_token)
+    try:
+        change_status(db, entry, payload.status)
+    except TransitionError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    db.commit()
+    db.refresh(entry)
+    return to_entry_out(db, entry)
