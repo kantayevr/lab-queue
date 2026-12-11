@@ -5,8 +5,8 @@ This document records the **baseline state** of the project before the first spr
 | Field | Value |
 |---|---|
 | Snapshot date | 2026-12-08 |
-| Repository | `https://github.com/<your-username>/lab-queue` |
-| Baseline branch / commit | `main` @ `<BASELINE_COMMIT_HASH>` — "chore: initial repository setup (docs + CI skeleton)" |
+| Repository | `https://github.com/kantayevr/lab-queue` |
+| Baseline branch / commit | `main` @ `d22fbec` — "chore: initial repository setup (docs + CI skeleton)" |
 | Baseline tag | `v0.0-baseline` |
 | Author | Ramazan Kantayev (SE-2418) |
 
