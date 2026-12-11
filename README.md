@@ -35,6 +35,7 @@ uvicorn app.main:app --reload
 
 - Interactive API docs (Swagger UI): http://127.0.0.1:8000/docs
 - Health check: http://127.0.0.1:8000/health
+- Live queue page for students: http://127.0.0.1:8000/s/1 (replace `1` with the session id)
 
 The SQLite database file `labqueue.db` is created automatically. To use another database set the `DATABASE_URL` environment variable. If the data model changed after an update, delete `labqueue.db` and restart.
 
@@ -64,6 +65,7 @@ Tokens are stored only as SHA-256 hashes.
 | PATCH | `/entries/{id}` | Teacher | Change status of one entry | 403, 404, 409, 422 |
 | GET | `/entries/{id}` | Student | Own status, position, people ahead | 404 |
 | DELETE | `/entries/{id}` | Student | Leave the queue (only while waiting) | 403, 404, 409 |
+| GET | `/s/{id}` | Anyone (browser) | HTML page of the live queue, auto-refresh every 10 s | 404 |
 | GET | `/health` | Anyone | Service health | — |
 
 ### Entry status model
@@ -75,6 +77,10 @@ waiting ──► presenting ──► done
 ```
 
 `done` and `skipped` are final. Only one student can be `presenting` at a time. A student who leaves (`DELETE`) is removed and may join again.
+
+### Estimated waiting time
+
+Every waiting entry has `estimated_wait_minutes` = people ahead × average defense duration of students already `done` in this session (5 minutes by default until someone finishes), rounded to whole minutes.
 
 ### Examples (curl)
 
@@ -112,7 +118,7 @@ curl -X POST http://127.0.0.1:8000/sessions/1/close -H "X-Teacher-Token: <TEACHE
 
 On Windows PowerShell use `curl.exe` instead of `curl`, or run the same requests from Swagger UI.
 
-## Demo scenario (5 minutes, Swagger UI)
+## Demo scenario (5 minutes, Swagger UI + queue page)
 
 1. `POST /sessions` → copy `id` and `teacher_token`.
 2. `POST /sessions/{id}/entries` three times (Ali, Dana, Timur) → positions 1, 2, 3.
@@ -121,7 +127,8 @@ On Windows PowerShell use `curl.exe` instead of `curl`, or run the same requests
 5. `POST /sessions/{id}/next` without token → **403**; with token → Ali is `presenting`, Dana is 1st.
 6. `PATCH /entries/{Ali}` with `{"status": "waiting"}` → **409** (forbidden transition).
 7. `DELETE /entries/{Timur}` with Timur's `student_token` → **204**, queue shrinks.
-8. `POST /sessions/{id}/close` → try to join → **409**.
+8. Open `/s/{id}` in a browser (or on a phone) → live queue with "Now presenting" and estimated waiting time.
+9. `POST /sessions/{id}/close` → try to join → **409**; the page shows "Closed".
 
 The same scenario is automated in [`tests/test_e2e_core_flow.py`](tests/test_e2e_core_flow.py).
 
@@ -133,11 +140,14 @@ app/
   database.py        engine, session, get_db
   models.py          QueueSession, QueueEntry, EntryStatus
   schemas.py         request / response models
-  queue.py           positions, status transitions, call next
+  queue.py           positions, status transitions, call next, waiting time
   security.py        token generation and hashing
   routers/
     sessions.py      create / get / close session
     entries.py       join, view queue, next, status change, position, leave
+    pages.py         HTML queue page /s/{id}
+  templates/
+    queue.html       Jinja2 template of the queue page
 tests/               pytest suite (unit, API, end-to-end)
 docs/                charter, MVP, prior work, workspace, RACI, backlog
 .github/             CI workflow, PR and issue templates
@@ -149,4 +159,4 @@ No direct pushes to `main`. Work in `type/<issue>-<name>` branches → pull requ
 
 ## Out of scope (v2)
 
-Telegram / e-mail notifications, LMS / SSO integration, mobile apps, analytics — see [MVP.md](docs/MVP.md).
+QR code to join a session, Telegram / e-mail notifications, LMS / SSO integration, mobile apps, analytics — see [MVP.md](docs/MVP.md).
