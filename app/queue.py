@@ -30,3 +30,10 @@ def find_entry(db: Session, session_id: int, student_id: str) -> QueueEntry | No
     return db.scalar(
         select(QueueEntry).where(QueueEntry.session_id == session_id, QueueEntry.student_id == student_id)
     )
+
+
+def list_entries(db: Session, session_id: int) -> list[QueueEntry]:
+    """All entries of a session in queue order (join order)."""
+    return list(
+        db.scalars(select(QueueEntry).where(QueueEntry.session_id == session_id).order_by(QueueEntry.id))
+    )
