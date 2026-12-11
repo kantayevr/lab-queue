@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="{{ refresh_seconds }}">
+  <title>{% if session %}{{ session.course }} · {{ session.lab_name }} — LabQueue{% else %}Session not found — LabQueue{% endif %}</title>
+  <style>
+    :root { color-scheme: light dark; --muted: #6b7280; --line: #e5e7eb; --accent: #2563eb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.4; }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 1.5rem; margin: 0 0 4px; }
+    .meta { color: var(--muted); margin: 0 0 16px; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+    .open { background: #dcfce7; color: #166534; }
+    .closed { background: #fee2e2; color: #991b1b; }
+    .now { border: 2px solid var(--accent); border-radius: 12px; padding: 12px 16px; margin: 16px 0; }
+    .now strong { font-size: 1.25rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+    th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    td.num { font-variant-numeric: tabular-nums; }
+    .status { font-size: .85rem; font-weight: 600; }
+    .waiting { color: #b45309; } .presenting { color: var(--accent); }
+    .done { color: #15803d; } .skipped { color: var(--muted); }
+    tr.finished td { opacity: .55; }
+    .empty { color: var(--muted); padding: 24px 0; }
+    footer { margin-top: 24px; color: var(--muted); font-size: .8rem; }
+  </style>
+</head>
+<body>
+<main>
+{% if session %}
+  <h1>{{ session.course }} · {{ session.lab_name }}</h1>
+  <p class="meta">
+    {{ session.date.isoformat() }} ·
+    {% if session.is_open %}<span class="badge open">Open</span>{% else %}<span class="badge closed">Closed — no new joins</span>{% endif %}
+    · Waiting: <strong id="waiting-count">{{ waiting_count }}</strong>
+  </p>
+
+  {% if presenting %}
+  <div class="now" id="now-presenting">Now presenting: <strong>{{ presenting.student_name }}</strong></div>
+  {% endif %}
+
+  {% if entries %}
+  <table>
+    <thead><tr><th>#</th><th>Student</th><th>Status</th><th>Est. wait</th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+      <tr class="{% if e.status.value in ('done', 'skipped') %}finished{% endif %}">
+        <td class="num">{{ e.position if e.position is not none else "—" }}</td>
+        <td>{{ e.student_name }}</td>
+        <td><span class="status {{ e.status.value }}">{{ e.status.value }}</span></td>
+        <td class="num">{% if e.estimated_wait_minutes is not none %}~{{ e.estimated_wait_minutes }} min{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">The queue is empty.</p>
+  {% endif %}
+
+  <footer>Updates automatically every {{ refresh_seconds }} seconds · LabQueue</footer>
+{% else %}
+  <h1>Session not found</h1>
+  <p class="meta">Check the link from your instructor.</p>
+{% endif %}
+</main>
+</body>
+</html>
