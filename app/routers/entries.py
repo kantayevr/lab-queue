@@ -5,8 +5,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import QueueEntry
-from app.queue import find_entry, position_of
+from app.models import EntryStatus, QueueEntry
+from app.queue import find_entry, list_entries, position_of
 from app.routers.sessions import get_session_or_404
 from app.schemas import EntryCreate, EntryOut
 
@@ -48,3 +48,19 @@ def join_queue(session_id: int, payload: EntryCreate, db: DbSession):
         raise HTTPException(status.HTTP_409_CONFLICT, ALREADY_IN_QUEUE) from None
     db.refresh(entry)
     return to_entry_out(db, entry)
+
+
+@router.get("/sessions/{session_id}/entries", response_model=list[EntryOut])
+def view_queue(session_id: int, db: DbSession):
+    """Whole queue in join order. Waiting students get positions 1..N, others get null."""
+    get_session_or_404(session_id, db)
+    result = []
+    waiting_seen = 0
+    for entry in list_entries(db, session_id):
+        out = EntryOut.model_validate(entry)
+        if entry.status == EntryStatus.WAITING:
+            out.people_ahead = waiting_seen
+            waiting_seen += 1
+            out.position = waiting_seen
+        result.append(out)
+    return result
