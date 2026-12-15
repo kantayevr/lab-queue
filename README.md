@@ -2,7 +2,7 @@
 
 Instructor opens a queue session, students join it from a phone or laptop and see their position and status (`waiting` → `presenting` → `done` / `skipped`) instead of crowding at the classroom door.
 
-**Author:** Ramazan Kantayev, SE-2418 · **Course:** Capstone Project · **Track:** B — Engineering Governance & Zero-Defect
+**Author:** Ramazan Kantayev, Dauren Nagumash SE-2418 · **Course:** Capstone Project · **Track:** B — Engineering Governance & Zero-Defect
 **Stack:** Python 3.10+, FastAPI, SQLAlchemy 2, SQLite, Pydantic 2, pytest, ruff, GitHub Actions
 
 ![CI](https://github.com/kantayevr/lab-queue/actions/workflows/ci.yml/badge.svg)
